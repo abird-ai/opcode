@@ -2,27 +2,24 @@
 
 <!-- BEGIN common -->
 
-## Shared conventions
+## Common
 
-These are byte-identical across all abird repositories. Repo-specific rules
-follow the markers below.
+### Shared conventions
 
 - **Source of truth.** Live source, tests and executed results outrank dated
-  prose. Start at `.agents/plans/README.md` (overview + spec), then work from
-  `.agents/plans/TODO.md` (the queue).
+  prose. Follow the repository's planning entry point where it has one.
 - **XDG paths.** Where the project owns user config, data, cache or state,
   resolve it under `$XDG_*_HOME/abird/<project>` — an absolute XDG base, falling
   back to `HOME` when unset. No legacy or alternate root.
-- **Shared `.gitignore`.** The block at the top of `.gitignore` is identical
-  across repos; repo-specific entries follow it. Keep it mechanical.
+- **Shared `.gitignore`.** Keep shared blocks mechanical; place repo-specific
+  entries after them.
 - **Preserve other work.** Never revert or overwrite changes you did not make.
 - **Owned changes only.** Commit only the paths you changed for the request.
   Before committing, inspect `git diff --cached --stat`; if it lists files you
   did not touch, stop and ask — unless the user explicitly asked you to include
   them.
-- **Ownership.** A plan directory belongs to the `@owner` on the queue line, and
-  the coordinator alone reconciles `.agents/plans/TODO.md`; do not edit another
-  owner's plan or worktree unless the user explicitly asks.
+- **Ownership.** Do not edit another owner's plan or worktree unless the user
+  explicitly asks. Follow the repository's rules for reconciling shared plans.
 - **Clean pushes.** Do not push from a dirty worktree unless the user explicitly
   asked to include those changes; otherwise commit/stash your own change first,
   or push from a clean temporary worktree.
@@ -39,6 +36,34 @@ follow the markers below.
   or uncommitted work — without explicit user confirmation for each action. A
   request to "commit" or "apply" is not authorization to push.
 
+### Worktrees and scratch
+
+- Add a linked worktree only when isolation is needed and repository rules allow
+  it.
+- Scratch: gitignored `.cache/` in either checkout; a short real temp path only
+  when required. Budget 100 GB per repo across checkouts, check host headroom,
+  and measure by free-space delta (`du` overcounts shared extents).
+- Own your space: keep needed results, clear disposable scratch at closeout even
+  below budget, and when retiring a handed-off worktree with no unique work
+  delete its dedicated scratch/build tree under repo rules. Keep the primary
+  checkout's normal build outputs.
+- Any agent may delete a whole named `.cache/` tree idle >7 days after verifying
+  path and inactivity (mtime alone isn't proof); never prune single files or
+  `.cache/` itself, and leave active, retained or project-managed state. If
+  nothing is safe, stop adding scratch and report it.
+
+### Common language and tooling
+
+#### Store hygiene (Nix)
+
+- Refs: use `.#attr`, `/abs/repo#attr`, `git+file:///abs/repo` (pin `rev` for
+  exact snapshots) or the flake's `self`. Never pass a live checkout to
+  `builtins.getFlake` (`"/abs/repo"`, `"path:/abs/repo"`, `(toString ./.)`) or
+  use CLI `path:` on one: the path fetcher copies the entire tree, including
+  ignored files and generated output, even offline or in a dry run. Use `path:`
+  only for prepared inputs and `--no-link` when nothing is retained. No result
+  links inside build or cache directories: they pin store paths.
+
 <!-- END common -->
 
 <!-- BEGIN repo-specific -->
@@ -51,7 +76,9 @@ linked in is vendored freestanding mbedTLS and freestanding plugin code.
 
 - **XDG project:** `abird/opcode`.
 
-## Build and test
+### Repository language and tooling
+
+#### Build and test
 
 | Command                     | Result                                            |
 | --------------------------- | ------------------------------------------------- |
@@ -66,7 +93,7 @@ Toolchain: GNU `as` and `ld`, `clang`, `python3`. `make check` must end with
 `TESTS <n> passed, 0 failed` (run it to see the current suite size; do not
 hardcode `<n>` in docs).
 
-## Layer boundaries
+### Layer boundaries
 
 Lowest to highest: `src/base` (allocator/SB/VEC, strings, JSONC, log, poll
 loop), `src/plat` (Layer 0 kernel surface, per OS), `src/net` (Layer 1
@@ -82,7 +109,7 @@ sockets/DNS/TLS, per OS), `src/wire` (HTTP/SSE/JSON writer/URL), `src/core`
 3. Backends are link-time choices; tests link `src/net/mock.s`.
 4. Errors are negative Linux `errno` values in `rax` everywhere.
 
-## ABI rules
+### ABI rules
 
 - Args in `rdi, rsi, rdx, rcx, r8, r9`; second return in `rdx`; callee-saved are
   `rbx, rbp, r12-r15`.
@@ -92,7 +119,7 @@ sockets/DNS/TLS, per OS), `src/wire` (HTTP/SSE/JSON writer/URL), `src/core`
 - JSON only at external boundaries (wire, sessions, RPC, plugins); typed structs
   internally. No hidden allocations in hot paths.
 
-## Golden-test workflow
+### Golden-test workflow
 
 - `tests/*.s` are standalone programs linked against the core objects; stdout is
   compared byte-for-byte with `tests/data/<name>.expected`.
@@ -105,7 +132,7 @@ sockets/DNS/TLS, per OS), `src/wire` (HTTP/SSE/JSON writer/URL), `src/core`
   tests/scripts/tui.rsc` (verbs
   `type`, `key`, `prompt`, `wait`, `resize`, `print-screen`, `quit`).
 
-## Current behavior notes
+### Current behavior notes
 
 - `--verbose` raises the `base/log.s` gate to `LOG_DEBUG` and emits
   request/response/tool diagnostics from `agent.s`; the default is silent.
@@ -124,14 +151,14 @@ sockets/DNS/TLS, per OS), `src/wire` (HTTP/SSE/JSON writer/URL), `src/core`
 - `opcode update` checks
   `https://api.github.com/repos/abird-ai/opcode/releases/latest`.
 
-## Plans and parallel work
+### Plans and parallel work
 
 Work is tracked as plain markdown checklists under `.agents/plans/`; the rules
 are `.agents/plans/README.md`. There are no per-run `STATE.md`, `REPORT.md`,
 `decisions.md`, `contracts/` or evidence bundles — the git history is the
 evidence. Push, tag and release remain separately authorized actions.
 
-## Design docs
+### Design docs
 
 - `.agents/plans/README.md` — the plan/TODO rules.
 - `.agents/plans/TODO.md` — the plan ledger; `plans/<plan>/TODO.md` — per-plan
