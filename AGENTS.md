@@ -64,6 +64,12 @@
   only for prepared inputs and `--no-link` when nothing is retained. No result
   links inside build or cache directories: they pin store paths.
 
+### Plans and parallel work
+
+- Follow the [TODO spec](.agents/plans/README.md#todo-spec). Use
+  `.agents/plans/TODO.md` for the index and `<plan>/TODO.md` for live work and
+  verification. Only the coordinator reconciles shared plan state.
+
 <!-- END common -->
 
 <!-- BEGIN repo-specific -->
@@ -151,12 +157,10 @@ sockets/DNS/TLS, per OS), `src/wire` (HTTP/SSE/JSON writer/URL), `src/core`
 - `opcode update` checks
   `https://api.github.com/repos/abird-ai/opcode/releases/latest`.
 
-### Plans and parallel work
+### Planning and releases
 
-Work is tracked as plain markdown checklists under `.agents/plans/`; the rules
-are `.agents/plans/README.md`. There are no per-run `STATE.md`, `REPORT.md`,
-`decisions.md`, `contracts/` or evidence bundles — the git history is the
-evidence. Push, tag and release remain separately authorized actions.
+Do not create per-run `STATE.md`, `REPORT.md`, `decisions.md`, `contracts/` or
+evidence bundles. Push, tag and release remain separately authorized actions.
 
 ### Design docs
 
