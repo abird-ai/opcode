@@ -1,9 +1,10 @@
 {
   pkgs,
   lib,
-  self,
+  packages,
   system,
-  sourceRoot,
+  sources,
+  files,
   version,
   opcodeTargets,
   targetEnabled,
@@ -12,7 +13,7 @@
   # historical agent run records are not ours to reformat.
   lintSource = extension:
     lib.cleanSourceWith {
-      src = sourceRoot;
+      src = ../.;
       filter = path: type:
         if type == "directory"
         then !(lib.elem (baseNameOf path) [".git" "third_party" "build" "dist" "runs"])
@@ -47,7 +48,7 @@
       nativeBuildInputs = [pkgs.llvmPackages.clang-tools];
     } ''
       cd ${lib.cleanSourceWith {
-        src = sourceRoot;
+        src = ../.;
         filter = path: type:
           if type == "directory"
           then !(lib.elem (baseNameOf path) [".git" "third_party" "build" "dist" "runs"])
@@ -66,7 +67,7 @@
   clangTidy = pkgs.stdenv.mkDerivation {
     pname = "opcode-clang-tidy";
     inherit version;
-    src = sourceRoot;
+    src = sources.tidy;
 
     nativeBuildInputs = with pkgs; [
       bear
@@ -81,7 +82,6 @@
     dontConfigure = true;
     buildPhase = ''
       runHook preBuild
-      rm -rf build
       bear -- make -j$NIX_BUILD_CORES
       runHook postBuild
     '';
@@ -105,7 +105,7 @@
   assembly = pkgs.stdenv.mkDerivation {
     pname = "opcode-assembly";
     inherit version;
-    src = sourceRoot;
+    src = sources.build;
 
     nativeBuildInputs = with pkgs; [
       clang
@@ -118,7 +118,6 @@
     dontConfigure = true;
     buildPhase = ''
       runHook preBuild
-      rm -rf build
       make -j$NIX_BUILD_CORES AS="as --fatal-warnings"
       runHook postBuild
     '';
@@ -130,23 +129,24 @@
   };
 in
   {
-    default = self.packages.${system}.default;
-    release = self.packages.${system}.release;
+    inherit (packages) default release;
+    source-layout = assert import ./source-check.nix {inherit lib files;};
+      pkgs.runCommand "opcode-source-layout" {} ''touch "$out"'';
     targets = pkgs.runCommand "opcode-targets-table" {} ''
-      ${self}/tools/targets.sh > $out
+      ${sources.targets}/tools/targets.sh > $out
     '';
     inherit alejandra markdownlint clangFormat clangTidy assembly;
   }
   // lib.optionalAttrs (system == "x86_64-linux" && targetEnabled opcodeTargets.windows-x86_64) {
     # Cross-compile the PE on Linux; the Wine execution lane lives in CI
     # (a Nix sandbox cannot run wineserver reliably).
-    windows-x86_64 = self.packages.${system}.windows-x86_64;
+    windows-x86_64 = packages.windows-x86_64;
   }
   // lib.optionalAttrs (system == "x86_64-linux" && targetEnabled opcodeTargets.darwin-arm64) {
     # Cross/smoke build plus tools/check-macho.sh.  Gated on the darwin
     # sources being present so a tree without them never breaks
     # `nix flake check`.
-    darwin-arm64-cross = self.packages.${system}.darwin-arm64-cross;
+    darwin-arm64-cross = packages.darwin-arm64-cross;
   }
   // lib.optionalAttrs (system == "x86_64-linux" && targetEnabled opcodeTargets.linux-aarch64) {
     # Cross-build the linux-aarch64 static ELF and execute aarch64 code
@@ -162,7 +162,7 @@ in
       pkgs.stdenv.mkDerivation {
         pname = "opcode-linux-aarch64-qemu";
         inherit version;
-        src = sourceRoot;
+        src = sources.check;
 
         nativeBuildInputs = with pkgs; [
           gnumake
@@ -179,7 +179,6 @@ in
 
         buildPhase = ''
           runHook preBuild
-          rm -rf build
           make -j$NIX_BUILD_CORES linux-aarch64 test-aarch64
           runHook postBuild
         '';

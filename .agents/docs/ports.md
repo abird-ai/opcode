@@ -154,7 +154,7 @@ and the verification policy are unchanged from `platform.md` §3.
 | --- | --- | --- |
 | translates | `python3 tools/arm64.py -I src -I build <in.s> <out.s>`; `make arm64-translate` | **yes** — every portable/generated/test source in the gate |
 | assembles | `make arm64-translate` (translated + native), `clang -target arm64-apple-macos11 -c …` | **yes** — all translated sources + 3 native AArch64 objects + the arm64 C objects; Mach-O arm64 |
-| links (Linux cross, zig) | `make darwin-arm64-cross darwin-arm64-test ARM64_CC=clang ARM64_LD="<zig>/bin/zig cc" ARM64_LDFLAGS="-target aarch64-macos.11.0 -mmacosx-version-min=11.0"`; `nix build path:$PWD#darwin-arm64-cross` | **yes** — the app, the Layer-0 smoke binary and the unit-test binaries link as Mach-O arm64, import only `/usr/lib/libSystem.B.dylib`, and pass `tools/check-macho.sh` (app, smoke, and the `str_test` unit binary). A **smoke check**, not the release artifact |
+| links (Linux cross, zig) | `make darwin-arm64-cross darwin-arm64-test ARM64_CC=clang ARM64_LD="<zig>/bin/zig cc" ARM64_LDFLAGS="-target aarch64-macos.11.0 -mmacosx-version-min=11.0"`; `nix build .#darwin-arm64-cross` | **yes** — the app, the Layer-0 smoke binary and the unit-test binaries link as Mach-O arm64, import only `/usr/lib/libSystem.B.dylib`, and pass `tools/check-macho.sh` (app, smoke, and the `str_test` unit binary). A **smoke check**, not the release artifact |
 | runs in CI | `macos-14` job in `ci.yml` (`nix build .#darwin-arm64`, `make darwin-arm64-smoke`, `tests/run.sh`) and in `release.yml` (`make darwin-arm64`, smoke, `tests/run.sh`, publish) | **defined; NOT executed here** — no git remote and no macOS runner in this environment |
 | verified on hardware | run `build/opcode-darwin-arm64` on Apple silicon | **not done** |
 
@@ -186,10 +186,8 @@ tools/check-macho.sh build/opcode-darwin-arm64
 tools/check-macho.sh --smoke build/smoke-darwin-arm64
 tools/check-macho.sh --smoke build/mac/tests/str_test
 
-# the flake wraps the same thing and runs check-macho.sh as its checkPhase
-# (`path:` includes the working tree; plain .#darwin-arm64-cross is equivalent
-#  once the flake is committed)
-nix build path:$PWD#darwin-arm64-cross
+# from the repo root; new inputs must be tracked for the flake to see them
+nix build .#darwin-arm64-cross
 ```
 
 On a macOS host, `make darwin-arm64` links with clang (a Mach-O linker),
@@ -724,10 +722,9 @@ Linux host; the flake devShell (`nix develop`) provides the cross toolchain and
 `qemu-aarch64`.
 
 ```sh
-# cross-build (src/plat/linux/aarch64/ is tracked, so `path:$PWD` and
-# `.#linux-aarch64` name the same build)
+# cross-build from the repo root
 make linux-aarch64                     # or: make TARGET=linux-aarch64
-nix build path:$PWD#linux-aarch64      # the package form (equivalently .#linux-aarch64)
+nix build .#linux-aarch64               # package form
 
 # execute the ELF directly under qemu
 qemu-aarch64 build/opcode-linux-aarch64 --version
@@ -739,7 +736,7 @@ make test-qemu
 OPCODE_TARGET=linux-aarch64 EMULATOR=qemu-aarch64 make -j8 test-qemu
 
 # the flake check: cross-build + the sandbox-safe subset under qemu-aarch64
-nix build path:$PWD#checks.x86_64-linux.linux-aarch64-qemu
+nix build .#checks.x86_64-linux.linux-aarch64-qemu
 ```
 
 ### 4.8 Current suite result
@@ -766,6 +763,11 @@ TARGET=linux-riscv64` is the local equivalent of the CI build, but there is no
 translator target for riscv64 and no platform layer.
 
 ## 6. CI and the cross-build matrix
+
+`nix/sources.nix` selects Make build and test inputs. The Nix target-table
+helper gets only its script, the files under the port gates, and the CI and
+release workflow files, at their checkout-relative paths. The `source-layout`
+flake check verifies the file selection without compiling.
 
 `tools/targets.sh` prints the table (its output today, `nix run .#targets` runs
 the same script); the same table lives in `lib.opcodeTargets` in `nix/cross.nix`:

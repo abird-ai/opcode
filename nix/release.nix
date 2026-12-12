@@ -1,7 +1,6 @@
 {
   pkgs,
   lib,
-  sourceRoot,
   opcodeTargets,
   targetEnabled,
   mkTarget,
@@ -16,7 +15,7 @@
   # derivation runs, so a closed gate can never fail a release.
   releaseAll = let
     # Relative display name of a gated path for the notice text.
-    gateLabel = p: lib.removePrefix (toString sourceRoot + "/") (toString p);
+    gateLabel = p: lib.removePrefix "${toString ../.}/" (toString p);
     entries =
       lib.mapAttrsToList (name: t: {
         inherit name;

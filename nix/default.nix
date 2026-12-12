@@ -1,17 +1,27 @@
-{
-  inputs,
-  sourceRoot,
-}: let
-  inherit (inputs) nixpkgs self;
+{inputs}: let
+  nixpkgs = inputs.nixpkgs;
   lib = nixpkgs.lib;
   systems = ["x86_64-linux" "aarch64-linux" "aarch64-darwin"];
   forAllSystems = lib.genAttrs systems;
   pkgsFor = system: import nixpkgs {inherit system;};
-  version = lib.removeSuffix "\n" (builtins.readFile (sourceRoot + "/VERSION"));
+  version = lib.removeSuffix "\n" (builtins.readFile ../VERSION);
 
-  native = import ./native.nix {inherit lib sourceRoot version;};
+  sourceSets = import ./sources.nix {lib = lib;};
+  gates = lib.concatMap (t:
+    if t.gate == null
+    then []
+    else t.gate) (lib.attrValues cross.opcodeTargets);
+  files = sourceSets // {targets = sourceSets.targets gates;};
+  sources = lib.mapAttrs (_: fileset:
+    lib.fileset.toSource {
+      root = ../.;
+      inherit fileset;
+    })
+  files;
+
+  native = import ./native.nix {inherit lib sources version;};
   cross = import ./cross.nix {
-    inherit lib sourceRoot version;
+    inherit lib sources version;
     inherit (native) mkOpcode;
   };
 
@@ -19,7 +29,7 @@
     pkgs = pkgsFor system;
     crossPkgs = cross.mkCross pkgs;
     releaseBundle = import ./release.nix {
-      inherit pkgs lib sourceRoot;
+      inherit pkgs lib;
       inherit (cross) opcodeTargets targetEnabled mkTarget hostArch hostOs hostCanBuild;
     };
     dev = import ./dev.nix {inherit pkgs lib;};
@@ -37,13 +47,13 @@
   in {
     inherit packages;
     checks = import ./checks.nix {
-      inherit pkgs lib self system sourceRoot version;
+      inherit pkgs lib packages system sources version files;
       inherit (cross) opcodeTargets targetEnabled;
     };
     apps.targets = {
       type = "app";
       program = "${pkgs.writeShellScript "opcode-targets" ''
-        exec ${self}/tools/targets.sh "$@"
+        exec ${sources.targets}/tools/targets.sh "$@"
       ''}";
     };
     devShells.default = dev.shell;

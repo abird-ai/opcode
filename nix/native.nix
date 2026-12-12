@@ -1,6 +1,6 @@
 {
   lib,
-  sourceRoot,
+  sources,
   version,
 }: {
   # Shared derivation recipe. With no arguments it is exactly the native
@@ -38,7 +38,10 @@
     pkgs.stdenv.mkDerivation {
       pname = "opcode";
       inherit version;
-      src = sourceRoot;
+      src =
+        if doCheck
+        then sources.check
+        else sources.build;
 
       nativeBuildInputs =
         (with pkgs; [
@@ -52,13 +55,6 @@
       # The binary is linked with -nostdlib; glibc's _FORTIFY_SOURCE
       # wrappers (__memcpy_chk, ...) have no implementation here.
       hardeningDisable = ["fortify"];
-
-      # A path: flake reference copies the working tree including
-      # gitignored build artifacts; start from a clean object tree so the
-      # derivation really builds from source.
-      preBuild = ''
-        rm -rf build
-      '';
 
       buildPhase = ''
         runHook preBuild

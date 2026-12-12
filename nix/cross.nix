@@ -1,26 +1,24 @@
 {
   lib,
-  sourceRoot,
+  sources,
   version,
   mkOpcode,
 }: let
+  ci = builtins.readFile ../.github/workflows/ci.yml;
+  release = builtins.readFile ../.github/workflows/release.yml;
+
   # The darwin-arm64 port is a shipped target only when a macOS runner
   # really builds and tests it. release.yml must carry the macos-14 job
   # that publishes opcode-darwin-arm64; a port with no runner stays gated
   # off everywhere, matching tools/targets.sh's `macos_ci_job`.
-  darwinArm64Ci = let
-    release = builtins.readFile (sourceRoot + "/.github/workflows/release.yml");
-  in
+  darwinArm64Ci =
     lib.hasInfix "macos-14" release
     && lib.hasInfix "opcode-darwin-arm64" release;
 
   # The linux-aarch64 port must cross-build on x86_64-linux and run the
   # full suite under qemu-aarch64 before it ships.  The path gate is not
   # enough now that src/plat/linux/aarch64/ exists.
-  aarch64QemuCi = let
-    ci = builtins.readFile (sourceRoot + "/.github/workflows/ci.yml");
-    release = builtins.readFile (sourceRoot + "/.github/workflows/release.yml");
-  in
+  aarch64QemuCi =
     lib.hasInfix "build and test linux-aarch64 with QEMU" ci
     && lib.hasInfix "EMULATOR=qemu-aarch64" ci
     && lib.hasInfix "Build and verify linux-aarch64 under QEMU" release
@@ -30,10 +28,7 @@
   # cross toolchain and pass its Wine lane before it ships.  The gate names
   # the workspace files and both workflow steps, so a source-only port can
   # never be built by release-all.
-  windowsWineCi = let
-    ci = builtins.readFile (sourceRoot + "/.github/workflows/ci.yml");
-    release = builtins.readFile (sourceRoot + "/.github/workflows/release.yml");
-  in
+  windowsWineCi =
     lib.hasInfix "build and verify windows-x86_64 under Wine" ci
     && lib.hasInfix "test-wine" ci
     && lib.hasInfix "windows-x86_64 under Wine" release
@@ -69,7 +64,7 @@
       # target must be cross-built on x86_64-linux and the full suite
       # executed under qemu-aarch64 before release.  The Darwin arm64
       # port remains a separate target gated by its own macos-14 CI job.
-      gate = [(sourceRoot + "/tools/arm64.py") (sourceRoot + "/src/plat/linux/aarch64")];
+      gate = [../tools/arm64.py ../src/plat/linux/aarch64];
       ciGate = aarch64QemuCi;
       toolchain = "pkgsCross.aarch64-multiplatform.binutils";
       cross = "aarch64-unknown-linux-gnu";
@@ -80,7 +75,7 @@
       os = "linux";
       arch = "riscv64";
       native = false;
-      gate = [(sourceRoot + "/src/plat/riscv64") (sourceRoot + "/src/net/riscv64")];
+      gate = [../src/plat/riscv64 ../src/net/riscv64];
       toolchain = "pkgsCross.riscv64.binutils";
       cross = "riscv64-unknown-linux-gnu";
       crossSet = "riscv64";
@@ -93,7 +88,7 @@
       # Cross-built on x86_64-linux; verified by the Wine lane before it
       # is allowed into release-all.
       crossBuild = true;
-      gate = [(sourceRoot + "/src/plat/win") (sourceRoot + "/src/net/win") (sourceRoot + "/tests/run-wine.sh")];
+      gate = [../src/plat/win ../src/net/win ../tests/run-wine.sh];
       ciGate = windowsWineCi;
       toolchain = "pkgsCross.mingwW64 (binutils + gcc) + wine64";
       artifact = "opcode-windows-x86_64.exe";
@@ -102,7 +97,7 @@
       os = "mac";
       arch = "aarch64";
       native = false;
-      gate = [(sourceRoot + "/src/plat/mac") (sourceRoot + "/src/net/mac") (sourceRoot + "/tools/arm64.py")];
+      gate = [../src/plat/mac ../src/net/mac ../tools/arm64.py];
       ciGate = darwinArm64Ci;
       artifact = "opcode-darwin-arm64";
     };
@@ -115,7 +110,7 @@
       os = "mac";
       arch = "x86_64";
       native = false;
-      gate = [(sourceRoot + "/src/plat/mac/x86_64") (sourceRoot + "/src/net/mac/x86_64")];
+      gate = [../src/plat/mac/x86_64 ../src/net/mac/x86_64];
       toolchain = "llvmPackages.clang (-target x86_64-apple-darwin)";
       artifact = "opcode-darwin-x86_64";
     };
@@ -190,7 +185,7 @@
     pkgs.stdenv.mkDerivation {
       pname = "opcode-darwin-arm64-cross";
       inherit version;
-      src = sourceRoot;
+      src = sources.check;
 
       nativeBuildInputs = with pkgs; [
         gnumake
