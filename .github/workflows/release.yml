@@ -30,18 +30,18 @@ jobs:
         timeout-minutes: 45
         run: |
           set -euo pipefail
-          nix develop --command sh -c \
+          nix develop --no-write-lock-file --command sh -c \
             'OPCODE_TARGET=linux-aarch64 EMULATOR=qemu-aarch64 make -j$NIX_BUILD_CORES test-qemu'
 
       - name: Build and verify windows-x86_64 under Wine
         timeout-minutes: 45
         run: |
           set -euo pipefail
-          nix develop --command sh -c \
+          nix develop --no-write-lock-file --command sh -c \
             'make -j$NIX_BUILD_CORES test-wine'
 
       - name: Build every release binary
-        run: nix build .#release-all --out-link result-release --print-build-logs
+        run: nix build --no-write-lock-file .#release-all --out-link result-release --print-build-logs
 
       - name: Materialize artifact directory
         run: |

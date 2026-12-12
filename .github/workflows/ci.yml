@@ -21,7 +21,7 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Nix package
-        run: nix build .#default --print-build-logs
+        run: nix build --no-write-lock-file .#default --print-build-logs
 
       - name: Unit test binaries
         run: make -j test
@@ -45,12 +45,12 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Build linux-aarch64
-        run: nix build .#linux-aarch64 --print-build-logs
+        run: nix build --no-write-lock-file .#linux-aarch64 --print-build-logs
 
       - name: Full suite under QEMU
         run: |
           set -euo pipefail
-          nix develop --command sh -c \
+          nix develop --no-write-lock-file --command sh -c \
             'OPCODE_TARGET=linux-aarch64 EMULATOR=qemu-aarch64 make -j$NIX_BUILD_CORES test-qemu'
 
   windows:
@@ -72,7 +72,7 @@ jobs:
       - name: Build and run the Wine subset
         run: |
           set -euo pipefail
-          nix develop --command sh -c \
+          nix develop --no-write-lock-file --command sh -c \
             'make -j$NIX_BUILD_CORES test-wine'
 
   macos:
@@ -91,7 +91,7 @@ jobs:
       # recipe from the Makefile, packaged for a darwin host with no cross
       # toolchain (see nix/native.nix).
       - name: Nix package (darwin-arm64)
-        run: nix build .#darwin-arm64 --print-build-logs
+        run: nix build --no-write-lock-file .#darwin-arm64 --print-build-logs
 
       # Layer-0 proof: the smoke program exercises the XNU syscall shim before
       # the full suite runs against the same binary.

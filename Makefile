@@ -718,7 +718,7 @@ test-wine:
 		tests/run-wine.sh; \
 	elif command -v nix > /dev/null 2>&1 && [ -f flake.nix ]; then \
 		echo "opcode: test-wine: entering the flake devShell (wine + mingw toolchain)"; \
-		nix develop --command $(MAKE) test-wine; \
+		nix develop --no-write-lock-file --command $(MAKE) test-wine; \
 	else \
 		echo "opcode: test-wine needs wine and the x86_64-w64-mingw32 toolchain"; \
 		echo "opcode:   (run inside \`nix develop\`, or install wine + pkgsCross.mingwW64)"; \
@@ -794,7 +794,7 @@ test-qemu:
 		OPCODE_TARGET=linux-aarch64 tests/run.sh; \
 	elif command -v nix > /dev/null 2>&1 && [ -f flake.nix ]; then \
 		echo "opcode: test-qemu: entering the flake devShell (qemu-aarch64 + cross toolchain)"; \
-		nix develop --command $(MAKE) test-qemu; \
+		nix develop --no-write-lock-file --command $(MAKE) test-qemu; \
 	else \
 		echo "opcode: test-qemu needs qemu-aarch64 and aarch64-unknown-linux-gnu-{as,ld,cc}"; \
 		echo "opcode:   (run inside \`nix develop\`, or install the cross toolchain + qemu-user)"; \
