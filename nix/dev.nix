@@ -3,6 +3,7 @@
   lib,
 }: {
   shell = let
+    worktree = import ./worktree {inherit pkgs;};
     # Cross binutils for the Linux targets, ready the day a port lands.
     # The aarch64 cross gcc is the C compiler of the linux-aarch64
     # build (mbedTLS, the glue, the TLS shim, the plugins): it carries
@@ -19,8 +20,10 @@
       ];
   in
     pkgs.mkShell {
+      shellHook = worktree.shellHook;
       packages =
-        (with pkgs; [
+        [worktree]
+        ++ (with pkgs; [
           gnumake
           binutils
           curl
