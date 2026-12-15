@@ -2,7 +2,7 @@
   "globs": ["**/*.md", ".agents/**/*.md"],
   "ignores": [
     "third_party/**",
-    ".agents/runs/**",
+    ".cache/**",
     "build/**",
     "dist/**"
   ],
